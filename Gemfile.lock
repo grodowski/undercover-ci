@@ -395,7 +395,6 @@ GEM
       ruby-lsp (~> 0.26.0)
     ruby-progressbar (1.13.0)
     rubyzip (2.3.2)
-    rugged (1.9.6)
     sass-rails (6.0.0)
       sassc-rails (~> 2.1, >= 2.1.1)
     sassc (2.4.0)
@@ -457,13 +456,12 @@ GEM
     turbolinks-source (5.2.0)
     tzinfo (2.0.6)
       concurrent-ruby (~> 1.0)
-    undercover (0.9.0)
+    undercover (0.10.0)
       base64
       benchmark
       erubi (>= 1.13)
       prism (>= 1.8, < 3)
       rainbow (>= 2.1, < 4.0)
-      rugged (>= 0.27, < 1.10)
       simplecov (>= 1.0)
       simplecov_json_formatter (~> 0.1)
     unicode-display_width (3.3.0)
