@@ -1,11 +1,6 @@
 # Installed by the heroku-community/apt buildpack, which must run before heroku/ruby.
 # See docs/heroku-stack-upgrade.md.
 
-# Logic::RunUndercover shells out to git. The Heroku-24 and Heroku-26 run images no longer ship it
-# (only the build images do), so it has to be vendored into the slug.
+# Logic::RunUndercover and the undercover gem (0.10+) shell out to git. The Heroku-24 and Heroku-26
+# run images no longer ship it (only the build images do), so it has to be vendored into the slug.
 git
-
-# Heroku-26 only (remove this line on Heroku-24, where the package doesn't exist): Ubuntu 26.04's
-# libcrypto.pc lists -l:libjitterentropy.a in Libs.private, but libssl-dev doesn't depend on the package
-# that ships it. Without it rugged's vendored libgit2 fails to link and bundle install aborts.
-libjitterentropy3-dev

@@ -16,7 +16,6 @@ class RunnerJob < ApplicationJob
            Logic::RunUndercover::RunError,
            Logic::RunUndercover::CloneError,
            Octokit::Error,
-           Rugged::OSError,
            Faraday::Error
 
   retry_on RunnerJob::Throttled,

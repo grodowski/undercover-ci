@@ -30,7 +30,6 @@ module Logic
     def initialize(coverage_check)
       @coverage_check = coverage_check
       @run = DataObjects::CheckRunInfo.from_coverage_check(coverage_check)
-      @changeset = nil
 
       raise RunError, "coverage_reports can't be blank" if coverage_check.coverage_reports.empty?
 
@@ -57,10 +56,6 @@ module Logic
       timed(:checkout) { checkout }
 
       report = timed(:run_undercover_cmd) { run_undercover_cmd }
-      # simplecov:disable
-      @changeset.instance_variable_get(:@repo)&.close
-      # simplecov:enable
-      @changeset = nil
       warnings = report.flagged_results
       log "undercover warnings: #{warnings.size}, " \
           "total nodes: #{report.all_results.size}"
@@ -71,7 +66,9 @@ module Logic
       run_with_results = DataObjects::CheckRunInfo.from_coverage_check(coverage_check)
       success = CheckRuns::Complete.new(run_with_results).post(report)
       Logic::UpdateCoverageCheckState.new(coverage_check).complete if success
-    rescue Rugged::ReferenceError => e
+    # Our own clone and checkout already worked, so this is most likely a compare ref git can't resolve
+    rescue Undercover::Changeset::GitError => e
+      log "undercover failed with #{e.message}"
       cancel_check_and_update_github(e.message)
     ensure
       teardown
@@ -135,8 +132,8 @@ module Logic
       git(*fetch[0...-1], run.sha) unless git("rev-parse", pull_ref).strip == run.sha
     end
 
-    # Writes only the changed files and .undercover to disk. Rugged can't download missing
-    # file contents, so the last diff fetches the base side of every changed file in one go.
+    # Writes only the changed files and .undercover to disk. The last diff fetches the base side
+    # of every changed file in one go, before undercover reads the diff.
     def checkout
       # Symlinks become plain files, so a pull request can't point analysis at files outside the checkout
       git("config", "core.symlinks", "false")
@@ -181,9 +178,6 @@ module Logic
     end
 
     def teardown
-      # simplecov:disable
-      @changeset&.instance_variable_get(:@repo)&.close
-      # simplecov:enable
       @coverage_tmpfile.close
       FileUtils.remove_entry(repo_path, true)
       GC.compact
@@ -195,8 +189,8 @@ module Logic
 
     def run_undercover_cmd
       opts = build_undercover_options
-      @changeset = Undercover::Changeset.new("#{repo_path}/.git", run.compare, commits_only: true)
-      changed_files = @changeset.file_paths
+      changeset = Undercover::Changeset.new("#{repo_path}/.git", run.compare, commits_only: true)
+      changed_files = changeset.file_paths
       simplecov_adapter = if opts.simplecov_resultset
                             Undercover::SimplecovResultAdapter.parse(
                               File.open(opts.simplecov_resultset), opts, only_files: changed_files
@@ -206,7 +200,7 @@ module Logic
                               File.open(opts.lcov), opts, only_files: changed_files
                             )
                           end
-      Undercover::Report.new(@changeset, opts, simplecov_adapter).build
+      Undercover::Report.new(changeset, opts, simplecov_adapter).build
     end
 
     def build_undercover_options

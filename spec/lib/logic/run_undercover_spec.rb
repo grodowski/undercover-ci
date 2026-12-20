@@ -333,9 +333,9 @@ describe Logic::RunUndercover do
     expect(coverage_check.state).not_to eq(:complete)
   end
 
-  it "cancels the check on ReferenceError and returns a helpful error message" do
-    allow(Rugged::Repository).to receive(:new)
-      .and_raise(Rugged::ReferenceError, "revspec 'main' not found")
+  it "cancels the check when undercover can't resolve the compare ref and returns a helpful error message" do
+    allow_any_instance_of(Undercover::Changeset).to receive(:file_paths)
+      .and_raise(Undercover::Changeset::GitError, "compare ref `main` was not found in the local repository")
 
     coverage_check.coverage_reports.attach(
       io: File.open("spec/fixtures/coverage.lcov"),
@@ -356,7 +356,7 @@ describe Logic::RunUndercover do
     expect(check_runs_stub).to have_been_requested.twice
 
     expect(WebMock).to have_requested(:post, "https://api.github.com/repos/author/repo/check-runs")
-      .with(body: /revspec 'main' not found/).times(1)
+      .with(body: /compare ref `main` was not found/).times(1)
   end
 
   # A copy of spec/fixtures/fake_repo standing in for GitHub, with partial clone enabled so
