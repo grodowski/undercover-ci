@@ -8,6 +8,9 @@ local:
 
 # ActiveStorage requires the following bucket permissions:
 # s3:ListBucket, s3:PutObject, s3:GetObject, and s3:DeleteObject
+# Coverage reports are deleted by `rake coverage_reports:purge` (run daily) after
+# COVERAGE_REPORT_RETENTION_DAYS. A bucket lifecycle rule, if any, must expire objects
+# later than that, or blob rows will point to missing files.
 amazon:
   service: S3
   bucket: <%= ENV.fetch("AWS_ACTIVESTORAGE_BUCKET") %>

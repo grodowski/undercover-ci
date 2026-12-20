@@ -24,6 +24,8 @@ export AWS_ACCESS_KEY_ID=
 export AWS_SECRET_ACCESS_KEY=
 export AWS_REGION=
 export AWS_ACTIVESTORAGE_BUCKET=
+# Days to keep uploaded coverage reports, see rake coverage_reports:purge
+# export COVERAGE_REPORT_RETENTION_DAYS=30
 
 # Feature toggles
 # export FF_TERMS_OF_SERVICE=
