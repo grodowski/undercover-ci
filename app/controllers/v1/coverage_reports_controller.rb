@@ -4,27 +4,27 @@ require "base64"
 require "securerandom"
 
 module V1
-  class CoverageReportsController < ApiController # rubocop:disable Metrics/ClassLength
+  class CoverageReportsController < ApiController
     include JsonFormatterValidation
     include CoverageUploadRateLimit
     include CoverageUploadParams
 
+    LCOV_REMOVED_ERROR = "LCOV uploads are no longer supported. Upload the JSON report of " \
+                         "SimpleCov::Formatter::Undercover with --simplecov instead: " \
+                         "https://undercover-ci.com/docs#reporting"
+
     protect_from_forgery with: :null_session
+    before_action :reject_lcov_upload, only: :create
     before_action :find_coverage_check
     before_action :check_subscription
 
     def create
       decoded = Base64.decode64(file_base64)
 
-      input_io = StringIO.new(decoded)
-      success = validate_input(input_io)
-      if success
-        # Undercover::LcovParser closes the io internally 😭
-        input_io = StringIO.new(decoded)
-
+      if validate_input(decoded)
         begin
           @coverage_check.transaction do
-            attach_report(input_io, file_type)
+            attach_report(StringIO.new(decoded))
             Logic::UpdateCoverageCheckState.new(@coverage_check).enqueue
             # Wait 5 seconds to let ActiveStorage process the attachment
             RunnerJob.set(wait: 5.seconds).perform_later(@coverage_check.id)
@@ -64,22 +64,18 @@ module V1
       }, status: :unprocessable_content
     end
 
-    def validate_input(input_io)
-      case file_type
-      when :lcov
-        Undercover::LcovParser.new(input_io, nil).parse
-        true
-      when :json
-        input_io.rewind
-        parsed = JSON.parse(input_io.read)
-        validate_formatted_json(parsed)
-        true
-      else
-        # simplecov:disable
-        false
-        # simplecov:enable
-      end
-    rescue JsonFormatterValidation::Invalid, Undercover::LcovParseError => e
+    # Old uploaders send file_type=lcov, or lcov_base64 without a file_type
+    def reject_lcov_upload
+      return unless params[:file_type].to_s == "lcov" || params.key?(:lcov_base64)
+
+      @error_message = LCOV_REMOVED_ERROR
+      render "shared/generic_error", format: :json, status: :unprocessable_content
+    end
+
+    def validate_input(decoded)
+      validate_formatted_json(JSON.parse(decoded))
+      true
+    rescue JsonFormatterValidation::Invalid => e
       @error_message = e.message
       false
     rescue JSON::ParserError => e
@@ -87,28 +83,17 @@ module V1
       false
     end
 
-    def attach_report(input_io, extension)
+    def attach_report(input_io)
       hex = SecureRandom.hex(2)
       @coverage_check.coverage_reports.attach(
         io: input_io,
-        filename: "#{@coverage_check.id}_#{hex}.#{extension}",
-        content_type: content_type
+        filename: "#{@coverage_check.id}_#{hex}.json",
+        content_type: "application/json"
       )
-    end
-
-    # :lcov or :json
-    def file_type
-      params[:file_type]&.to_sym || :lcov
-    end
-
-    def content_type
-      file_type == :json ? "application/json" : "text/plain"
     end
 
     def file_base64
       params.require(:file_base64)
-    rescue ActionController::ParameterMissing
-      params.require(:lcov_base64)
     end
 
     def find_coverage_check

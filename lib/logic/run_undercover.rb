@@ -8,6 +8,8 @@ module Logic
     include ClassLoggable
 
     MAX_WARNINGS_LIMIT = 500
+    LCOV_REMOVED_MESSAGE = "LCOV coverage reports are no longer supported. Upload the JSON report of " \
+                           "SimpleCov::Formatter::Undercover instead: https://undercover-ci.com/docs#reporting"
 
     class RunError < StandardError
     end
@@ -35,13 +37,15 @@ module Logic
       raise RunError, "coverage_reports can't be blank" if coverage_check.coverage_reports.empty?
 
       @coverage_attachment = coverage_check.coverage_reports.last
-      @is_json_format = @coverage_attachment.filename.to_s.end_with?(".json")
       @coverage_tmpfile = Tempfile.new
 
       fetch_report
     end
 
     def run_undercover
+      # LCOV reports uploaded before LCOV support was dropped
+      return cancel_check_and_update_github(LCOV_REMOVED_MESSAGE) unless json_report?
+
       Logic::UpdateCoverageCheckState.new(coverage_check).start if coverage_check.state == :queued
 
       if coverage_check.state != :in_progress
@@ -79,6 +83,10 @@ module Logic
     end
 
     private
+
+    def json_report?
+      @coverage_attachment.filename.to_s.end_with?(".json")
+    end
 
     def fetch_report
       @coverage_attachment.download { |chunk| @coverage_tmpfile.write(chunk) }
@@ -194,15 +202,9 @@ module Logic
       opts = build_undercover_options
       @changeset = Undercover::Changeset.new("#{repo_path}/.git", run.compare, commits_only: true)
       changed_files = @changeset.file_paths
-      simplecov_adapter = if opts.simplecov_resultset
-                            Undercover::SimplecovResultAdapter.parse(
-                              File.open(opts.simplecov_resultset), opts, only_files: changed_files
-                            )
-                          else
-                            Undercover::LcovParser.parse(
-                              File.open(opts.lcov), opts, only_files: changed_files
-                            )
-                          end
+      simplecov_adapter = Undercover::SimplecovResultAdapter.parse(
+        File.open(opts.simplecov_resultset), opts, only_files: changed_files
+      )
       Undercover::Report.new(@changeset, opts, simplecov_adapter).build
     end
 
@@ -217,13 +219,7 @@ module Logic
       end
       opts.parse(config_args)
 
-      if @is_json_format
-        opts.simplecov_resultset = @coverage_tmpfile.path
-        opts.lcov = nil
-      else
-        opts.simplecov_resultset = nil
-        opts.lcov = @coverage_tmpfile.path
-      end
+      opts.simplecov_resultset = @coverage_tmpfile.path
       opts.compare = @run.compare
       opts.max_warnings_limit = MAX_WARNINGS_LIMIT
 
