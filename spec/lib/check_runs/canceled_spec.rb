@@ -46,6 +46,7 @@ describe CheckRuns::Canceled do
         expect(payload[:external_id]).to eq(coverage_check.id)
         expect(payload[:conclusion]).to eq("cancelled")
         expect(payload[:status]).to eq("completed")
+        expect(payload[:started_at]).to eq("2020-02-02T16:20:47Z") # never ran, the wait isn't reported
         expect(payload[:completed_at]).to eq("2020-02-02T16:20:47Z")
         expect(payload[:details_url]).to eq("https://undercover-ci.com/checks/#{coverage_check.id}")
         expect(payload[:output]).to match(
@@ -131,6 +132,40 @@ describe CheckRuns::Canceled do
           title: "Check skipped",
           summary: a_string_including("⏩ This check was manually skipped by a user")
         )
+      end
+  end
+
+  it "reports the running time of a check canceled while in progress" do
+    run = DataObjects::CheckRunInfo.new(
+      "grodowski/undercover-ci",
+      "abc123",
+      "installation-1",
+      nil,
+      "2020-02-02T16:13:22Z",
+      nil,
+      :canceled,
+      coverage_check.id,
+      "2020-02-02T16:20:47Z",
+      [],
+      [
+        {"from" => "awaiting_coverage", "to" => "queued", "ts" => "2020-02-02T16:19:30Z"},
+        {"from" => "queued", "to" => "in_progress", "ts" => "2020-02-02T16:19:31Z"},
+        {"from" => "in_progress", "to" => "canceled", "ts" => "2020-02-02T16:20:47Z", "via" => "boom"}
+      ]
+    )
+    check_run_canceled = described_class.new(run)
+
+    dummy_github = instance_spy(Octokit::Client)
+    allow(dummy_github).to receive_message_chain(:last_response, :status)
+    allow(check_run_canceled).to receive(:installation_api_client) { dummy_github }
+
+    check_run_canceled.post
+
+    expect(dummy_github)
+      .to have_received(:post) do |_path, payload|
+        expect(payload[:started_at]).to eq("2020-02-02T16:19:31Z")
+        expect(payload[:completed_at]).to eq("2020-02-02T16:20:47Z")
+        expect(payload[:output]).to match(title: "Service error", summary: a_string_including("boom"))
       end
   end
 end

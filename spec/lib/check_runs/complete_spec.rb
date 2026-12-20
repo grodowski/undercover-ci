@@ -82,6 +82,10 @@ describe CheckRuns::Complete do
       ]
     )
 
+    run.state_log = [
+      {"from" => "awaiting_coverage", "to" => "queued", "ts" => "2020-02-02T16:19:01Z"},
+      {"from" => "queued", "to" => "in_progress", "ts" => "2020-02-02T16:20:47Z"}
+    ]
     check_run_complete.post(undercover_report_fixture)
 
     expect(dummy_github)
@@ -90,7 +94,8 @@ describe CheckRuns::Complete do
         expect(payload[:external_id]).to eq(1337)
         expect(payload[:conclusion]).to eq("failure")
         expect(payload[:status]).to eq("completed")
-        expect(payload[:completed_at]).to eq("2020-02-02T16:20:47Z")
+        expect(payload[:started_at]).to eq("2020-02-02T16:20:47Z")
+        expect(Time.iso8601(payload[:completed_at])).to be_within(5.seconds).of(Time.now)
         expect(payload[:details_url]).to eq("https://undercover-ci.com/checks/1337")
         expect(payload[:output]).to match(expected_output)
       end
@@ -124,7 +129,7 @@ describe CheckRuns::Complete do
         expect(path).to eq("/repos/grodowski/undercover-ci/check-runs")
         expect(payload[:external_id]).to eq(1337)
         expect(payload[:status]).to eq("completed")
-        expect(payload[:completed_at]).to eq("2020-02-02T16:20:47Z")
+        expect(Time.iso8601(payload[:completed_at])).to be_within(5.seconds).of(Time.now)
         expect(payload[:details_url]).to eq("https://undercover-ci.com/checks/1337")
       end
   end
@@ -239,7 +244,7 @@ describe CheckRuns::Complete do
         expect(path).to eq("/repos/grodowski/undercover-ci/check-runs")
         expect(payload[:external_id]).to eq(1337)
         expect(payload[:status]).to eq("completed")
-        expect(payload[:completed_at]).to eq("2020-02-02T16:20:47Z")
+        expect(Time.iso8601(payload[:completed_at])).to be_within(5.seconds).of(Time.now)
         expect(payload[:details_url]).to eq("https://undercover-ci.com/checks/1337")
       end
   end

@@ -88,6 +88,17 @@ module DataObjects
       @critical_warnings ||= nodes.flagged.select { critical?(it.path) }
     end
 
+    # When the current attempt started running, so GitHub's check duration leaves out the wait for coverage.
+    # nil if the check never ran, or went back to waiting for coverage after it last did.
+    def started_at
+      log = Array(state_log)
+      start = log.rindex { log_value(it, "to") == "in_progress" }
+      return unless start
+      return if log.drop(start + 1).any? { log_value(it, "to").in?(%w[created awaiting_coverage queued]) }
+
+      log_value(log[start], "ts")
+    end
+
     def error_message
       return unless state == :canceled
 
@@ -96,5 +107,12 @@ module DataObjects
     end
 
     alias_method :to_s, :inspect
+
+    private
+
+    # Entries appended in this process have symbol keys until the record is reloaded
+    def log_value(entry, key)
+      (entry[key] || entry[key.to_sym])&.to_s
+    end
   end
 end

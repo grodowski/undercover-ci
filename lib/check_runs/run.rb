@@ -9,7 +9,7 @@ module CheckRuns
         head_sha: run.sha,
         name: "coverage",
         status: "in_progress",
-        started_at: run.created_at,
+        started_at: run.started_at || Time.now.utc.iso8601,
         details_url:,
         external_id: run.external_id,
         output: {

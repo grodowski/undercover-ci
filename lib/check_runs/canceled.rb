@@ -9,7 +9,7 @@ module CheckRuns
         head_sha: run.sha,
         name: "coverage",
         status: "completed",
-        started_at: run.created_at, # TODO: update that in this PR
+        started_at: run.started_at || run.last_ts, # a check canceled while waiting for coverage never ran
         completed_at: run.last_ts,
         conclusion:,
         details_url:,

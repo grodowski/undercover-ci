@@ -106,4 +106,61 @@ describe DataObjects::CheckRunInfo do
       expect(run.critical?("app/models/billing/invoice.rb")).to be false
     end
   end
+
+  describe "#started_at" do
+    def run_with_log(state_log)
+      described_class.new.tap { it.state_log = state_log }
+    end
+
+    it "is the time the check last started running, leaving out the wait for coverage" do
+      run = run_with_log(
+        [
+          {"from" => "created", "to" => "awaiting_coverage", "ts" => "2020-02-02T16:00:00Z"},
+          {"from" => "awaiting_coverage", "to" => "queued", "ts" => "2020-02-02T16:25:00Z"},
+          {"from" => "queued", "to" => "in_progress", "ts" => "2020-02-02T16:28:00Z"},
+          {"from" => "in_progress", "to" => "complete", "ts" => "2020-02-02T16:29:00Z"}
+        ]
+      )
+
+      expect(run.started_at).to eq("2020-02-02T16:28:00Z")
+    end
+
+    it "takes the latest attempt of a restarted check" do
+      run = run_with_log(
+        [
+          {"from" => "queued", "to" => "in_progress", "ts" => "2020-02-02T16:10:00Z"},
+          {"from" => "in_progress", "to" => "awaiting_coverage", "ts" => "2020-02-02T16:11:00Z"},
+          {"from" => "awaiting_coverage", "to" => "queued", "ts" => "2020-02-02T16:40:00Z"},
+          {"from" => "queued", "to" => "in_progress", "ts" => "2020-02-02T16:41:00Z"}
+        ]
+      )
+
+      expect(run.started_at).to eq("2020-02-02T16:41:00Z")
+    end
+
+    it "is nil when the check went back to waiting for coverage after it ran" do
+      run = run_with_log(
+        [
+          {"from" => "queued", "to" => "in_progress", "ts" => "2020-02-02T16:10:00Z"},
+          {"from" => "in_progress", "to" => "awaiting_coverage", "ts" => "2020-02-02T16:11:00Z"},
+          {"from" => "awaiting_coverage", "to" => "canceled", "ts" => "2020-02-02T18:11:00Z"}
+        ]
+      )
+
+      expect(run.started_at).to be_nil
+    end
+
+    it "is nil when the check never ran" do
+      waiting = run_with_log([{"from" => "created", "to" => "awaiting_coverage", "ts" => "2020-02-02T16:00:00Z"}])
+
+      expect(waiting.started_at).to be_nil
+      expect(run_with_log(nil).started_at).to be_nil
+    end
+
+    it "reads entries logged in this process, before the record is reloaded" do
+      run = run_with_log([{from: :queued, to: :in_progress, ts: "2020-02-02T16:28:00Z", via: nil}])
+
+      expect(run.started_at).to eq("2020-02-02T16:28:00Z")
+    end
+  end
 end
