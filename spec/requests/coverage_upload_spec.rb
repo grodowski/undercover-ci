@@ -231,7 +231,7 @@ describe "Coverage Upload" do
     contents = "SF:./foo.rb\nDA:1,1\nend_of_record\n"
 
     [
-      {file_base64: Base64.encode64(contents), file_type: "json"},
+      {lcov_base64: Base64.encode64(contents)},
       {file_base64: Base64.encode64(contents), file_type: "lcov"}
     ].each do |upload_params|
       post path, params: {repo: check.repo_full_name, sha: check.head_sha, **upload_params}

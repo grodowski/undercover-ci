@@ -267,6 +267,7 @@ describe Logic::RunUndercover do
       filename: "#{coverage_check.id}_b4c0n.lcov",
       content_type: "text/plain"
     )
+    stub_get_installation_token
     check_runs_stub = stub_post_check_runs
     expect_any_instance_of(described_class).not_to receive(:clone_repo)
 
