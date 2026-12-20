@@ -157,7 +157,10 @@ module Logic
       git("config", "core.sparseCheckout", "true")
       git("config", "core.sparseCheckoutCone", "false")
       patterns = ["/.undercover", *paths.map { |path| "/#{path.gsub(/[\\*?\[\]!#]/) { "\\#{it}" }}" }]
-      File.write(File.join(repo_path, ".git/info/sparse-checkout"), "#{patterns.join("\n")}\n")
+      # git init only creates .git/info from its templates, which a git installed outside /usr may not find
+      info_dir = File.join(repo_path, ".git/info")
+      FileUtils.mkdir_p(info_dir)
+      File.write(File.join(info_dir, "sparse-checkout"), "#{patterns.join("\n")}\n")
     end
 
     def git(*args)

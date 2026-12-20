@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Release phase check: fails the deploy if the dyno can't run the git that Logic::RunUndercover shells out to,
+# e.g. after a stack change removed git from the run image or the apt buildpack went missing.
+set -euo pipefail
+
+command -v git >/dev/null || { echo "check_git: git not found on PATH" >&2; exit 1; }
+echo "check_git: $(command -v git), $(git --version), exec path $(git --exec-path)"
+
+# Fetching over https runs git-remote-https, a separate binary linked against libcurl
+helper="$(git --exec-path)/git-remote-https"
+[ -x "$helper" ] || { echo "check_git: $helper is missing" >&2; exit 1; }
+if ldd "$helper" | grep -q "not found"; then
+  echo "check_git: $helper has unresolved libraries:" >&2
+  ldd "$helper" | grep "not found" >&2
+  exit 1
+fi
+
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+git init -q "$tmp/repo"
+[ -d "$tmp/repo/.git/info" ] || echo "check_git: warning, git init found no templates (GIT_TEMPLATE_DIR unset?)" >&2
+echo "check_git: ok"

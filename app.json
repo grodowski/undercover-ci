@@ -1,0 +1,15 @@
+{
+  "name": "undercover-ci",
+  "description": "GitHub Checks with code coverage warnings from undercover",
+  "repository": "https://github.com/grodowski/undercover-ci",
+  "stack": "heroku-26",
+  "buildpacks": [
+    { "url": "heroku-community/apt" },
+    { "url": "heroku/ruby" }
+  ],
+  "formation": {
+    "web": { "quantity": 1 },
+    "sidekiq-runner": { "quantity": 1 }
+  },
+  "addons": ["heroku-postgresql", "heroku-redis"]
+}

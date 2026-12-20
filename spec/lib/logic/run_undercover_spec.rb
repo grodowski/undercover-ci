@@ -199,6 +199,37 @@ describe Logic::RunUndercover do
     end
   end
 
+  # The apt buildpack's git on Heroku-24+ looks for templates in /usr/share/git-core, which isn't there
+  it "writes the sparse checkout patterns when git init finds no templates" do
+    coverage_check.coverage_reports.attach(
+      io: File.open("spec/fixtures/coverage.lcov"),
+      filename: "#{coverage_check.id}_b4c0n.lcov",
+      content_type: "text/plain"
+    )
+
+    stub_get_installation_token
+    stub_fetch_merge_base
+    stub_post_check_runs
+
+    use_fake_remote
+    repo_path = "tmp/job/#{coverage_check.id}"
+    allow_any_instance_of(described_class).to receive(:run_undercover_cmd).and_wrap_original do |method, *args|
+      @sparse_patterns = File.read(File.join(repo_path, ".git/info/sparse-checkout"))
+      method.call(*args)
+    end
+
+    Dir.mktmpdir do |empty_templates|
+      original = ENV.fetch("GIT_TEMPLATE_DIR", nil)
+      ENV["GIT_TEMPLATE_DIR"] = empty_templates
+      subject
+    ensure
+      ENV["GIT_TEMPLATE_DIR"] = original
+    end
+
+    expect(@sparse_patterns).to eq("/.undercover\n/foo.rb\n")
+    expect(coverage_check.reload.state).to eq(:complete)
+  end
+
   it "clones the repository and runs the undercover command" do
     coverage_check.coverage_reports.attach(
       io: File.open("spec/fixtures/coverage.lcov"),
