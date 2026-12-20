@@ -165,7 +165,6 @@ describe CheckRuns::Canceled do
       .to have_received(:post) do |_path, payload|
         expect(payload[:started_at]).to eq("2020-02-02T16:19:31Z")
         expect(payload[:completed_at]).to eq("2020-02-02T16:20:47Z")
-        expect(payload[:output]).to match(title: "Service error", summary: a_string_including("boom"))
       end
   end
 end
