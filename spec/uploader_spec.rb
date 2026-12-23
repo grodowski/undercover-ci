@@ -22,7 +22,14 @@ describe "uploader.rb" do
       "GITHUB_ACTIONS" => nil, "GITHUB_REPOSITORY" => nil, "GITHUB_EVENT_PATH" => nil,
       "GITHUB_REF" => nil, "GITHUB_BASE_REF" => nil, "GITHUB_HEAD_REF" => nil
     ) do
+      stdout = $stdout
+      stderr = $stderr
+      $stdout = StringIO.new
+      $stderr = StringIO.new
       example.run
+    ensure
+      $stdout = stdout
+      $stderr = stderr
     end
   end
 

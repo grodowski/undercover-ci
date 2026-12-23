@@ -83,7 +83,7 @@ describe "reports:merge_outcomes" do
   it "prints an email draft for every installation with merged pull requests, without writing anything" do
     before = snapshot
 
-    expect { run_task }.to output(<<~TEXT).to_stdout
+    expected = <<~TEXT
       === acme (installation 123123) · 7 days ===
 
       Subject: Your UndercoverCI stats for the last week
@@ -118,6 +118,9 @@ describe "reports:merge_outcomes" do
       Jan
     TEXT
 
+    expect { run_task }
+      .to output(expected).to_stdout
+      .and output("Reporting installation 123123...\nReporting installation 456...\n").to_stderr
     expect(snapshot).to eq(before)
     expect(ActionMailer::Base.deliveries).to be_empty
     expect(WebMock).to have_requested(:get, "https://api.github.com/repos/acme/api/git/ref/pull/3/head").once
@@ -127,7 +130,7 @@ describe "reports:merge_outcomes" do
   it "does not enqueue jobs or deliver mail" do
     deliveries = ActionMailer::Base.deliveries.size
 
-    expect { run_task }.to output.to_stdout.and(have_enqueued_job.exactly(0))
+    expect { run_task }.to output.to_stdout.and(output.to_stderr).and(have_enqueued_job.exactly(0))
     expect(ActionMailer::Base.deliveries.size).to eq(deliveries)
   end
 
@@ -137,11 +140,13 @@ describe "reports:merge_outcomes" do
       original.call(*args, **kwargs)
     end
 
-    expect { run_task }.to raise_error(ActiveRecord::ReadOnlyError)
+    expect { run_task }.to raise_error(ActiveRecord::ReadOnlyError).and output(/Reporting installation/).to_stderr
   end
 
   it "reports a single installation by its GitHub id" do
-    expect { run_task("30", "456") }.to output(/\A=== quiet \(installation 456\) · 30 days ===\n/).to_stdout
+    expect { run_task("30", "456") }
+      .to output(/\A=== quiet \(installation 456\) · 30 days ===\n/).to_stdout
+      .and output("Reporting installation 456...\n").to_stderr
   end
 
   it "rejects DAYS other than 7, 14 or 30" do

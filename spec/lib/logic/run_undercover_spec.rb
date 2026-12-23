@@ -447,7 +447,8 @@ describe Logic::RunUndercover do
       CONFIG
       File.write(File.join(repo_path, ".undercover"), config_content)
 
-      opts = runner.__send__(:build_undercover_options)
+      opts = nil
+      expect { opts = runner.__send__(:build_undercover_options) }.to output(/--path is deprecated/).to_stderr
 
       expect(opts.compare).to eq(runner.instance_variable_get(:@run).compare)
       expect(opts.lcov).to eq(runner.instance_variable_get(:@coverage_tmpfile).path)
@@ -462,7 +463,8 @@ describe Logic::RunUndercover do
       CONFIG
       File.write(File.join(repo_path, ".undercover"), config_content)
 
-      opts = runner.__send__(:build_undercover_options)
+      opts = nil
+      expect { opts = runner.__send__(:build_undercover_options) }.to output(/--path is deprecated/).to_stderr
 
       expect(opts.compare).to eq(runner.instance_variable_get(:@run).compare)
       expect(opts.lcov).to eq(runner.instance_variable_get(:@coverage_tmpfile).path)
