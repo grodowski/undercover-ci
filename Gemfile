@@ -38,7 +38,7 @@ gem "turbolinks"
 
 # Core
 gem "redcarpet"
-gem "undercover"
+gem "undercover", github: "grodowski/undercover", ref: "13afa99c9f24702733ebc507efb87900e36a1b15"
 
 # Github
 gem "jwt"

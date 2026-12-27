@@ -1,4 +1,18 @@
 GIT
+  remote: https://github.com/grodowski/undercover.git
+  revision: 13afa99c9f24702733ebc507efb87900e36a1b15
+  ref: 13afa99c9f24702733ebc507efb87900e36a1b15
+  specs:
+    undercover (0.10.0)
+      base64
+      benchmark
+      erubi (>= 1.13)
+      prism (>= 1.8, < 3)
+      rainbow (>= 2.1, < 4.0)
+      simplecov (>= 1.0)
+      simplecov_json_formatter (~> 0.1)
+
+GIT
   remote: https://github.com/ruby/net-pop.git
   revision: e7adc80dfc6cf12e92f64e00cc1850fde1e03e5b
   specs:
@@ -456,14 +470,6 @@ GEM
     turbolinks-source (5.2.0)
     tzinfo (2.0.6)
       concurrent-ruby (~> 1.0)
-    undercover (0.10.0)
-      base64
-      benchmark
-      erubi (>= 1.13)
-      prism (>= 1.8, < 3)
-      rainbow (>= 2.1, < 4.0)
-      simplecov (>= 1.0)
-      simplecov_json_formatter (~> 0.1)
     unicode-display_width (3.3.0)
       unicode-emoji (~> 4.3)
     unicode-emoji (4.3.0)
@@ -547,7 +553,7 @@ DEPENDENCIES
   timecop
   turbolinks
   tzinfo-data
-  undercover
+  undercover!
   web-console (>= 3.3.0)
   webdrivers
   webmock
